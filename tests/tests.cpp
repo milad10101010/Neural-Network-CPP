@@ -6,6 +6,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <random>
 #include <string>
 #include <vector>
@@ -172,6 +173,32 @@ void testValidation() {
     nn::TrainConfig cfg;
     cfg.batchSize = 0;
     CHECK(throwsAs<std::invalid_argument>([&] { net.train(nn::datasets::makeXor(), cfg); }));
+
+    cfg = nn::TrainConfig{};
+    cfg.learningRate = std::numeric_limits<double>::quiet_NaN();
+    CHECK(throwsAs<std::invalid_argument>([&] { net.train(nn::datasets::makeXor(), cfg); }));
+
+    cfg = nn::TrainConfig{};
+    cfg.beta1 = 1.0;
+    CHECK(throwsAs<std::invalid_argument>([&] { net.train(nn::datasets::makeXor(), cfg); }));
+
+    nn::Dataset nonFinite;
+    nonFinite.inputs = {{1.0, std::numeric_limits<double>::infinity()}};
+    nonFinite.targets = {{1.0}};
+    CHECK(throwsAs<std::invalid_argument>([&] { net.evaluate(nonFinite); }));
+
+    nn::Dataset badTarget;
+    badTarget.inputs = {{1.0, 1.0}};
+    badTarget.targets = {{2.0}};
+    CHECK(throwsAs<std::invalid_argument>([&] { net.evaluate(badTarget); }));
+
+    std::mt19937_64 rng(9);
+    CHECK(throwsAs<std::invalid_argument>([&] {
+        nn::datasets::makeSpiral(0, 3, 0.1, rng);
+    }));
+    CHECK(throwsAs<std::invalid_argument>([&] {
+        nn::datasets::makeSpiral(10, 3, std::numeric_limits<double>::infinity(), rng);
+    }));
 }
 
 // --- MNIST (IDX) loader using a tiny synthetic file ---------------------------
@@ -206,6 +233,21 @@ void testMnistLoader() {
     CHECK(std::abs(d.inputs[0][2] - 0.2) < 1e-12);
     CHECK(d.targets[0][3] == 1.0 && d.targets[1][7] == 1.0);
     CHECK(throwsAs<std::runtime_error>([&] { nn::mnist::load("missing.idx", "missing2.idx"); }));
+
+    {
+        std::ofstream img("test_invalid_images.idx", std::ios::binary),
+            lbl("test_invalid_labels.idx", std::ios::binary);
+        writeBigEndian32(img, 0x803);
+        writeBigEndian32(img, 1);
+        writeBigEndian32(img, 0);
+        writeBigEndian32(img, 0);
+        writeBigEndian32(lbl, 0x801);
+        writeBigEndian32(lbl, 1);
+    }
+    CHECK(throwsAs<std::runtime_error>(
+        [] { nn::mnist::load("test_invalid_images.idx", "test_invalid_labels.idx"); }));
+    std::remove("test_invalid_images.idx");
+    std::remove("test_invalid_labels.idx");
 }
 
 }  // namespace
