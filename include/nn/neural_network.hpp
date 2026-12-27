@@ -261,6 +261,10 @@ public:
     // returns the maximum relative error (healthy values are below ~1e-6).
     double gradientCheck(const std::vector<double>& input, const std::vector<double>& target,
                          double h = 1e-5) {
+        if (!std::isfinite(h) || h <= 0.0) {
+            throw std::invalid_argument("gradient check step must be finite and positive");
+        }
+        validateSample(input, target, 0);
         zeroGradients();
         Cache cache;
         forwardPass(input, cache);
@@ -567,27 +571,32 @@ private:
             throw std::runtime_error("Inputs and targets must have the same number of samples");
         }
         for (std::size_t k = 0; k < data.size(); ++k) {
-            if (data.inputs[k].size() != sizes_.front()) {
-                throw std::runtime_error("Sample " + std::to_string(k) + ": input size mismatch");
+            validateSample(data.inputs[k], data.targets[k], k);
+        }
+    }
+
+    void validateSample(const std::vector<double>& input, const std::vector<double>& target,
+                        std::size_t index) const {
+        if (input.size() != sizes_.front()) {
+            throw std::runtime_error("Sample " + std::to_string(index) + ": input size mismatch");
+        }
+        if (target.size() != sizes_.back()) {
+            throw std::runtime_error("Sample " + std::to_string(index) + ": target size mismatch");
+        }
+        for (double value : input) {
+            if (!std::isfinite(value)) {
+                throw std::invalid_argument("Sample " + std::to_string(index) +
+                                            ": input contains a non-finite value");
             }
-            if (data.targets[k].size() != sizes_.back()) {
-                throw std::runtime_error("Sample " + std::to_string(k) + ": target size mismatch");
+        }
+        for (double value : target) {
+            if (!std::isfinite(value)) {
+                throw std::invalid_argument("Sample " + std::to_string(index) +
+                                            ": target contains a non-finite value");
             }
-            for (double value : data.inputs[k]) {
-                if (!std::isfinite(value)) {
-                    throw std::invalid_argument("Sample " + std::to_string(k) +
-                                                ": input contains a non-finite value");
-                }
-            }
-            for (double value : data.targets[k]) {
-                if (!std::isfinite(value)) {
-                    throw std::invalid_argument("Sample " + std::to_string(k) +
-                                                ": target contains a non-finite value");
-                }
-                if (loss_ != Loss::MeanSquaredError && (value < 0.0 || value > 1.0)) {
-                    throw std::invalid_argument("Sample " + std::to_string(k) +
-                                                ": classification target values must be in [0, 1]");
-                }
+            if (loss_ != Loss::MeanSquaredError && (value < 0.0 || value > 1.0)) {
+                throw std::invalid_argument("Sample " + std::to_string(index) +
+                                            ": classification target values must be in [0, 1]");
             }
         }
     }
