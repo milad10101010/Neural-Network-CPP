@@ -211,9 +211,7 @@ public:
         validateDataset(trainSet);
         if (valSet) validateDataset(*valSet);
         if (trainSet.size() == 0) throw std::invalid_argument("Training set is empty");
-        if (cfg.epochs == 0 || cfg.batchSize == 0 || cfg.learningRate <= 0.0) {
-            throw std::invalid_argument("epochs, batchSize and learningRate must be positive");
-        }
+        validateTrainConfig(cfg);
 
         History history;
         std::vector<std::size_t> order(trainSet.size());
@@ -575,6 +573,45 @@ private:
             if (data.targets[k].size() != sizes_.back()) {
                 throw std::runtime_error("Sample " + std::to_string(k) + ": target size mismatch");
             }
+            for (double value : data.inputs[k]) {
+                if (!std::isfinite(value)) {
+                    throw std::invalid_argument("Sample " + std::to_string(k) +
+                                                ": input contains a non-finite value");
+                }
+            }
+            for (double value : data.targets[k]) {
+                if (!std::isfinite(value)) {
+                    throw std::invalid_argument("Sample " + std::to_string(k) +
+                                                ": target contains a non-finite value");
+                }
+                if (loss_ != Loss::MeanSquaredError && (value < 0.0 || value > 1.0)) {
+                    throw std::invalid_argument("Sample " + std::to_string(k) +
+                                                ": classification target values must be in [0, 1]");
+                }
+            }
+        }
+    }
+
+    static void validateTrainConfig(const TrainConfig& cfg) {
+        if (!std::isfinite(cfg.learningRate) || cfg.learningRate <= 0.0) {
+            throw std::invalid_argument("learningRate must be finite and positive");
+        }
+        if (cfg.epochs == 0) throw std::invalid_argument("epochs must be positive");
+        if (cfg.batchSize == 0) throw std::invalid_argument("batchSize must be positive");
+        if (!std::isfinite(cfg.momentum) || cfg.momentum < 0.0 || cfg.momentum >= 1.0) {
+            throw std::invalid_argument("momentum must be finite and in [0, 1)");
+        }
+        if (!std::isfinite(cfg.beta1) || cfg.beta1 < 0.0 || cfg.beta1 >= 1.0) {
+            throw std::invalid_argument("beta1 must be finite and in [0, 1)");
+        }
+        if (!std::isfinite(cfg.beta2) || cfg.beta2 < 0.0 || cfg.beta2 >= 1.0) {
+            throw std::invalid_argument("beta2 must be finite and in [0, 1)");
+        }
+        if (!std::isfinite(cfg.epsilon) || cfg.epsilon <= 0.0) {
+            throw std::invalid_argument("epsilon must be finite and positive");
+        }
+        if (!std::isfinite(cfg.weightDecay) || cfg.weightDecay < 0.0) {
+            throw std::invalid_argument("weightDecay must be finite and non-negative");
         }
     }
 };

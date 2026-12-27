@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -45,6 +46,12 @@ inline Dataset load(const std::string& imagesPath, const std::string& labelsPath
     const std::size_t imgCount = detail::readBigEndian32(img);
     const std::size_t rows = detail::readBigEndian32(img);
     const std::size_t cols = detail::readBigEndian32(img);
+    if (imgCount == 0 || rows == 0 || cols == 0) {
+        throw std::runtime_error("Invalid dimensions in images file: " + imagesPath);
+    }
+    if (rows > std::numeric_limits<std::size_t>::max() / cols) {
+        throw std::runtime_error("Image dimensions overflow in file: " + imagesPath);
+    }
 
     if (detail::readBigEndian32(lbl) != 0x00000801u) {
         throw std::runtime_error("Bad magic number in labels file (is it gunzipped?): " + labelsPath);
@@ -54,6 +61,10 @@ inline Dataset load(const std::string& imagesPath, const std::string& labelsPath
 
     const std::size_t n = (limit == 0 || limit > imgCount) ? imgCount : limit;
     const std::size_t pixels = rows * cols;
+    if (pixels > static_cast<std::size_t>(std::numeric_limits<std::streamsize>::max()) ||
+        n > std::numeric_limits<std::size_t>::max() / pixels) {
+        throw std::runtime_error("IDX dimensions are too large");
+    }
 
     Dataset d;
     d.inputs.reserve(n);
@@ -64,6 +75,7 @@ inline Dataset load(const std::string& imagesPath, const std::string& labelsPath
         unsigned char label = 0;
         lbl.read(reinterpret_cast<char*>(&label), 1);
         if (!img || !lbl) throw std::runtime_error("Truncated IDX file");
+        if (label >= 10) throw std::runtime_error("MNIST label out of range");
 
         std::vector<double> x(pixels);
         for (std::size_t p = 0; p < pixels; ++p) x[p] = static_cast<double>(buffer[p]) / 255.0;
