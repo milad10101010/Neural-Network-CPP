@@ -164,6 +164,13 @@ void testValidation() {
 
     nn::NeuralNetwork net({2, 4, 1});
     CHECK(throwsAs<std::runtime_error>([&] { net.predict({1.0}); }));
+    CHECK(throwsAs<std::invalid_argument>(
+        [&] { net.predict({1.0, std::numeric_limits<double>::quiet_NaN()}); }));
+    CHECK(throwsAs<std::invalid_argument>(
+        [&] { net.predict({1.0, std::numeric_limits<double>::infinity()}); }));
+    CHECK(throwsAs<std::runtime_error>([&] { net.gradientCheck({1.0, 2.0}, {}); }));
+    CHECK(throwsAs<std::invalid_argument>(
+        [&] { net.gradientCheck({1.0, 2.0}, {1.0}, std::numeric_limits<double>::quiet_NaN()); }));
 
     nn::Dataset bad;
     bad.inputs = {{1.0, 2.0}};

@@ -345,11 +345,11 @@ flowchart TD
 | Member | Description |
 |---|---|
 | `NeuralNetwork(layerSizes, loss = BinaryCrossEntropy, seed = 42, output = Auto)` | Builds the network. `Auto` picks Sigmoid for BCE, Softmax for CCE, Linear for MSE |
-| `predict(input)` | Output vector for one sample |
+| `predict(input)` | Output vector for one sample; rejects wrong-sized or non-finite inputs |
 | `predictClass(input)` | Index of the largest output (argmax) |
 | `evaluate(dataset)` | Returns `Metrics{loss, accuracy}`; accuracy is `NaN` for Linear outputs |
 | `train(trainSet, cfg, valSet = nullptr)` | Trains in place and returns `History{trainLoss, valLoss}` |
-| `gradientCheck(input, target, h = 1e-5)` | Max relative error between backprop and finite differences |
+| `gradientCheck(input, target, h = 1e-5)` | Max relative error between backprop and finite differences; validates sample shape and requires finite, positive `h` |
 | `save(path)` / `NeuralNetwork::load(path)` | Persist / restore the full model |
 | `layerSizes()`, `loss()`, `outputActivation()`, `parameterCount()` | Introspection |
 
