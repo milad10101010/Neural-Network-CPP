@@ -175,6 +175,10 @@ public:
 
     // ----- Inference ---------------------------------------------------------
     std::vector<double> predict(const std::vector<double>& input) const {
+        if (input.size() != sizes_.front()) {
+            throw std::runtime_error("Input size mismatch");
+        }
+        validateInputValues(input, "Input");
         Cache cache;
         forwardPass(input, cache);
         return cache.a.back();
@@ -583,12 +587,7 @@ private:
         if (target.size() != sizes_.back()) {
             throw std::runtime_error("Sample " + std::to_string(index) + ": target size mismatch");
         }
-        for (double value : input) {
-            if (!std::isfinite(value)) {
-                throw std::invalid_argument("Sample " + std::to_string(index) +
-                                            ": input contains a non-finite value");
-            }
-        }
+        validateInputValues(input, "Sample " + std::to_string(index) + ": input");
         for (double value : target) {
             if (!std::isfinite(value)) {
                 throw std::invalid_argument("Sample " + std::to_string(index) +
@@ -597,6 +596,14 @@ private:
             if (loss_ != Loss::MeanSquaredError && (value < 0.0 || value > 1.0)) {
                 throw std::invalid_argument("Sample " + std::to_string(index) +
                                             ": classification target values must be in [0, 1]");
+            }
+        }
+    }
+
+    static void validateInputValues(const std::vector<double>& input, const std::string& context) {
+        for (double value : input) {
+            if (!std::isfinite(value)) {
+                throw std::invalid_argument(context + " contains a non-finite value");
             }
         }
     }
